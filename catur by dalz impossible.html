@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CHAOS CHESS V8</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:12px;color:white;text-align:center;font-family:Arial;background:radial-gradient(ellipse at top,#30204e,#090912 75%)}
+h1{color:#ff3636;letter-spacing:3px;text-shadow:0 0 15px red}
+.sub{color:#aaa;letter-spacing:4px;font-size:11px}
+.panel{max-width:540px;margin:12px auto;padding:13px;background:#171523;border:1px solid #49366d;border-radius:12px}
+#board{width:min(94vw,520px);margin:15px auto;display:grid;grid-template-columns:repeat(8,1fr);border:4px solid #a44aff;box-shadow:0 0 25px #813bff}
+.cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;position:relative;font-size:clamp(25px,7vw,49px);cursor:pointer;user-select:none}
+.light{background:#dfd3bb}.dark{background:#55436b}
+.whitePiece{color:white;text-shadow:1px 2px 3px #222}
+.blackPiece{color:#15121d;text-shadow:0 0 2px white}
+.selected{box-shadow:inset 0 0 0 4px #ffe34d}
+.target:after{content:"";position:absolute;width:24%;height:24%;background:#00e89a;border-radius:50%;opacity:.8}
+.target.capture:after{width:85%;height:85%;background:transparent;border:4px solid #ff3e3e}
+#status{font-weight:bold;color:#ffe26c}
+#log{font-size:13px;color:#d8d3e8;min-height:35px}
+button,select{border:1px solid #7952a8;background:#382452;color:white;padding:12px;border-radius:8px;margin:4px}
+#soundBtn{background:#176c72}
+#overlay{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle,#20202aee,#000f);backdrop-filter:blur(8px);overflow:hidden}
+#overlay.show{display:flex}
+#sceneTitle{font-size:clamp(20px,5vw,30px);font-weight:900;letter-spacing:3px;text-shadow:0 0 15px red;margin-top:12px}
+#sceneDesc{font-size:12px;color:#ddd;margin-top:9px}
+#timer{font-size:24px;font-weight:bold;color:#ffe26c;margin-top:12px}
+#stage{width:min(94vw,440px);height:300px;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#creature{width:100%;height:100%;position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+#creature svg{width:100%;height:100%;overflow:visible}
+#creature .trex,#creature .zombie{display:none}
+#overlay.dino .trex,#overlay.zombie .zombie{display:block}
+#overlay:not(.dino):not(.zombie) #creature{display:none}
+#scene{width:220px;height:220px;position:relative;display:flex;align-items:center;justify-content:center}
+#core{width:100px;height:100px;border-radius:50%;background:radial-gradient(circle,#fff,#ffbd42 15%,#f34b00 45%,#470000 75%);box-shadow:0 0 40px #ff5100,0 0 100px #ff2400;animation:pulse .5s infinite alternate}
+#ring,#ring2{position:absolute;border-radius:50%;width:180px;height:180px;border:4px solid #ff9a38;animation:spin 2s linear infinite}
+#ring2{width:145px;height:145px;border:3px dashed #ffe1a1;animation:spin 1.4s linear infinite reverse}
+#overlay.blackhole #core{background:radial-gradient(circle,#000 30%,#4211a0 48%,#b56cff 60%,transparent 72%);box-shadow:0 0 40px #9b40ff,0 0 110px #5a00ff}
+#overlay.blackhole #ring{border-color:#a84bff;animation:collapse 3s infinite}
+#overlay.blackhole #ring2{border-color:#70dfff}
+#overlay.meteor #core{background:radial-gradient(circle,#fff,#ffbd42,#ff3000,#4d0900)}
+#overlay.lightning #core{background:#fff;box-shadow:0 0 100px #b7eaff;animation:flashCore .2s infinite}
+#overlay.dragon #core{background:radial-gradient(circle,#fff5b0,#ff8b00,#a00);box-shadow:0 0 100px #ff3c00}
+#overlay.teleport #core{background:radial-gradient(circle,#fff,#52e8ff,#4d22ff)}
+#overlay.zombie #core{background:radial-gradient(circle,#caff8a,#397b19,#071d08)}
+#overlay.dino #core{background:radial-gradient(circle,#caff8a,#398b25,#102d0d)}
+#overlay.bomb #ring{animation:explode 1.2s infinite}
+#overlay.meteor #ring{animation:meteorFall 1.5s infinite}
+#overlay.teleport #ring{border-color:#3deaff;animation:spin .5s linear infinite}
+#overlay.dragon #ring{border-color:#ff4b18}
+#overlay.lightning #ring{border-style:dotted}
+#overlay.zombie #ring{border-color:#7cff37}
+#overlay.dino #ring{border-color:#a3e75a}
+#overlay.dino #ring2{border-color:#c8ff8a}
+#overlay.dragon #ring2{border-color:#ffd56b}
+#overlay.meteor #ring2{border-color:#ffb24a}
+#overlay.bomb #ring2{border-color:#fff}
+#particles{position:absolute;inset:0;pointer-events:none}
+.particle{position:absolute;width:5px;height:5px;border-radius:50%;background:#ffbd5a;box-shadow:0 0 10px #ff4b00;animation:particle 2s ease-out infinite}
+#prey{position:absolute;bottom:18px;left:50%;font-size:43px;transform:translateX(-50%)}
+#bite{position:absolute;bottom:4px;color:#ffdb85;font-size:12px;font-weight:bold;letter-spacing:2px}
+.tbody{fill:#438d39;stroke:#142d15;stroke-width:5;stroke-linejoin:round}
+.tjaw{fill:#4b1712;stroke:#142d15;stroke-width:5;transform-box:fill-box;transform-origin:20% 10%;animation:jaw .8s 2s infinite}
+.tteeth{fill:#fff0c7}
+.teye{fill:#ffdf36;stroke:#1b1808;stroke-width:4}
+.trex{animation:trexMove 3s ease-in-out infinite alternate}
+.zskin{fill:#78965a;stroke:#263a24;stroke-width:5}
+.zcloth{fill:#292e2a;stroke:#101511;stroke-width:5}
+.zjaw{fill:#32120e;stroke:#172016;stroke-width:4;transform-box:fill-box;transform-origin:50% 0%;animation:zJaw .6s 2s infinite}
+.zarm{fill:none;stroke:#78965a;stroke-width:17;stroke-linecap:round;stroke-linejoin:round;animation:reach 2s 1s infinite alternate}
+#flash{position:fixed;inset:0;z-index:49;background:white;opacity:0;pointer-events:none}
+#flash.active{animation:flash .4s}
+#board.shake{animation:shake .5s}
+@keyframes pulse{to{transform:scale(1.15)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes collapse{0%,100%{transform:scale(1.2);opacity:1}50%{transform:scale(.5);opacity:.4}}
+@keyframes explode{0%{transform:scale(.3);opacity:1}100%{transform:scale(1.8);opacity:0}}
+@keyframes meteorFall{0%{transform:translateY(-90px) scale(.3)}100%{transform:translateY(50px) scale(1.3)}}
+@keyframes flashCore{50%{opacity:.2;transform:scale(.7)}}
+@keyframes particle{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--x),var(--y)) scale(0);opacity:0}}
+@keyframes jaw{0%,100%{transform:rotate(0)}50%{transform:rotate(35deg)}}
+@keyframes zJaw{0%,100%{transform:scaleY(1)}50%{transform:scaleY(2)}}
+@keyframes trexMove{from{transform:translateX(-12px) translateY(5px)}to{transform:translateX(10px) translateY(-5px)}}
+@keyframes reach{to{transform:rotate(-40deg) translate(20px,-10px)}}
+@keyframes flash{0%{opacity:0}20%{opacity:.8}100%{opacity:0}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+</style>
+</head>
+<body>
+<h1>CHAOS CHESS</h1>
+<div class="sub">APOCALYPSE ENGINE V8</div>
+<div class="panel">
+ <div id="status">YOUR TURN</div>
+ <p>PLAYER: WHITE</p><p>ENEMY: BLACK APOCALYPSE BOT</p>
+ <select id="difficulty">
+  <option value="1">HARD</option>
+  <option value="2" selected>NIGHTMARE</option>
+  <option value="3">IMPOSSIBLE</option>
+ </select>
+</div>
+<div id="board"></div>
+<div class="panel">
+ <div id="log">Pertandingan siap dimulai.</div>
+ <button onclick="restart()">RESTART GAME</button>
+ <button id="soundBtn" onclick="toggleSound()">SOUND: ON</button>
+</div>
+
+<div id="flash"></div>
+<div id="overlay">
+ <div id="stage">
+  <div id="scene">
+   <div id="ring"></div><div id="ring2"></div><div id="core"></div>
+   <div id="particles"></div>
+  </div>
+  <div id="creature">
+   <svg class="trex" viewBox="0 0 430 280">
+    <path class="tbody" d="M170 180 Q90 155 10 105 Q75 185 150 205Z"/>
+    <path class="tbody" d="M125 145 Q160 85 245 105 Q305 115 315 180 L270 225 L145 218 Q110 195 125 145Z"/>
+    <path class="tbody" d="M170 195 L160 250 L205 250 L220 210Z M250 195 L260 250 L305 250 L290 195Z"/>
+    <path class="tbody" d="M245 145 Q255 95 270 65 L315 48 Q350 42 390 70 L410 105 L365 132 L320 130 L300 180Z"/>
+    <path class="tjaw" d="M310 116 L410 105 Q395 150 345 157 L300 140Z"/>
+    <path class="tteeth" d="M326 122 L336 140 L344 122 L355 140 L365 119 L377 134 L389 112 L395 125Z"/>
+    <ellipse class="teye" cx="355" cy="78" rx="13" ry="11"/>
+    <circle cx="359" cy="78" r="5" fill="#111"/>
+    <path d="M255 157 L280 175 L270 190 M275 165 L295 177 L289 190" fill="none" stroke="#347d36" stroke-width="8"/>
+    <path d="M150 140 L165 119 L178 139 L191 116 L205 136 L220 112 L235 133" fill="none" stroke="#9ac35c" stroke-width="7"/>
+   </svg>
+   <svg class="zombie" viewBox="0 0 430 280">
+    <path class="zcloth" d="M110 150 Q130 105 210 110 L280 150 L300 280 L100 280Z"/>
+    <path class="zskin" d="M190 115 L195 75 L250 75 L260 130Z"/>
+    <path class="zskin" d="M160 35 Q185 5 245 25 L280 65 L265 115 L225 140 L175 115 L145 75Z"/>
+    <path d="M150 55 L135 20 L170 38 L180 5 L205 30 L230 8 L235 33 L275 20 L265 60Z" fill="#252820" stroke="#111" stroke-width="5"/>
+    <ellipse cx="185" cy="76" rx="10" ry="8" fill="#eaff86"/>
+    <ellipse cx="238" cy="76" rx="10" ry="8" fill="#eaff86"/>
+    <path class="zjaw" d="M188 103 Q220 115 255 100 L250 128 Q220 142 190 125Z"/>
+    <path d="M198 108 L205 122 L213 110 L222 126 L231 110 L240 120" fill="#eee4c9"/>
+    <path class="zarm" d="M125 160 L75 185 L45 220"/>
+    <path class="zarm" d="M275 155 L325 190 L350 220"/>
+   </svg>
+  </div>
+  <div id="prey">♙</div>
+  <div id="bite">APOCALYPSE ACTIVATED</div>
+ </div>
+ <div id="sceneTitle">CHAOS POWER</div>
+ <div id="sceneDesc">SPECIAL ATTACK</div>
+ <div id="timer">10</div>
+</div>
+
+<script type="module">
+import {Chess} from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
+
+let chess=new Chess(),selected=null,moves=[];
+let thinking=false,generation=0,lastPower=null;
+let dinos={},zombies={},audio=null,soundOn=true,animTimer=null;
+let botTurnsSincePower=0;
+const $=id=>document.getElementById(id);
+const board=$('board');
+const symbols={w:{k:'♔',q:'♕',r:'♖',b:'♗',n:'♘',p:'♙'},b:{k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'}};
+const value={p:100,n:320,b:330,r:500,q:900,k:20000};
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function say(t){$('log').textContent=t}
+
+function initAudio(){
+ if(!audio)audio=new(window.AudioContext||window.webkitAudioContext)();
+ if(audio.state==='suspended')audio.resume();
+}
+function tone(freq,dur,type='sawtooth',vol=.1,delay=0){
+ if(!soundOn)return;
+ initAudio();
+ let o=audio.createOscillator(),g=audio.createGain();
+ o.type=type;o.frequency.setValueAtTime(freq,audio.currentTime+delay);
+ g.gain.setValueAtTime(vol,audio.currentTime+delay);
+ g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+delay+dur);
+ o.connect(g);g.connect(audio.destination);
+ o.start(audio.currentTime+delay);o.stop(audio.currentTime+delay+dur);
+}
+function noise(dur=.3){
+ if(!soundOn)return;
+ initAudio();
+ let n=audio.createBuffer(1,Math.floor(audio.sampleRate*dur),audio.sampleRate);
+ let data=n.getChannelData(0);
+ for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(1-i/data.length);
+ let s=audio.createBufferSource(),g=audio.createGain();
+ s.buffer=n;g.gain.value=.3;s.connect(g);g.connect(audio.destination);s.start();
+}
+const sound={
+ bomb(){noise(.8);tone(55,.8,'sawtooth',.4)},
+ blackhole(){for(let i=0;i<16;i++)tone(850-i*45,.7,'sine',.13,i*.12)},
+ dino(){tone(90,1,'sawtooth',.3);tone(65,1,'square',.2,.5)},
+ dragon(){noise(1);tone(85,1,'sawtooth',.3)},
+ meteor(){tone(800,.7,'sawtooth',.2);noise(1);tone(55,1,'sawtooth',.4,.5)},
+ lightning(){tone(1500,.15,'square',.2);noise(.5);tone(90,.7,'sawtooth',.3,.2)},
+ zombie(){tone(180,.8,'sawtooth',.2);tone(100,1,'sawtooth',.2,.4)},
+ teleport(){tone(250,.5,'sine');tone(900,.6,'sine',.2,.3)},
+ capture(){tone(450,.1,'square');tone(180,.2,'square',.15,.1)}
+};
+
+function particles(){
+ const area=$('particles');area.innerHTML='';
+ for(let i=0;i<65;i++){
+  let p=document.createElement('div');p.className='particle';
+  p.style.left='50%';p.style.top='50%';
+  p.style.setProperty('--x',(Math.random()-.5)*500+'px');
+  p.style.setProperty('--y',(Math.random()-.5)*500+'px');
+  p.style.animationDelay=Math.random()*1.5+'s';area.appendChild(p);
+ }
+}
+function animate(type,title,desc,token){
+ if(token!==generation)return;
+ let overlay=$('overlay');
+ overlay.className='show '+type;
+ $('sceneTitle').textContent=title;
+ $('sceneDesc').textContent=desc;
+ $('timer').textContent='10';
+ $('prey').textContent='♙';
+ $('bite').textContent=type==='dino'?'T-REX ATTACK':type==='zombie'?'ZOMBIE BITE':'APOCALYPSE ACTIVATED';
+ particles();board.classList.add('shake');
+ $('flash').classList.remove('active');void $('flash').offsetWidth;$('flash').classList.add('active');
+ sound[type]?.();
+ let start=Date.now();
+ clearInterval(animTimer);
+ animTimer=setInterval(()=>{
+  if(token!==generation){clearInterval(animTimer);return}
+  let left=Math.max(0,10-Math.floor((Date.now()-start)/1000));
+  $('timer').textContent=left;
+  if(left<=0){
+   clearInterval(animTimer);
+   overlay.className='';
+   board.classList.remove('shake');
+  }
+ },150);
+}
+
+function render(){
+ board.innerHTML='';
+ chess.board().forEach((row,r)=>row.forEach((piece,c)=>{
+  let sq=String.fromCharCode(97+c)+(8-r),el=document.createElement('div');
+  el.className='cell '+((r+c)%2?'dark':'light');
+  if(selected===sq)el.classList.add('selected');
+  let target=moves.find(m=>m.to===sq);
+  if(target){el.classList.add('target');if(target.captured)el.classList.add('capture')}
+  if(piece){
+   let span=document.createElement('span');
+   span.className=piece.color==='w'?'whitePiece':'blackPiece';
+   span.textContent=dinos[sq]?'T':zombies[sq]?'Z':symbols[piece.color][piece.type];
+   span.title=dinos[sq]?'T-Rex':zombies[sq]?'Zombie':piece.type;
+   el.appendChild(span);
+  }
+  el.onclick=()=>clickSquare(sq);board.appendChild(el);
+ }));
+ $('status').textContent=chess.isGameOver()?'GAME OVER':thinking?'BOT SEDANG BERPIKIR...':chess.turn()==='w'?'GILIRAN KAMU':'GILIRAN BOT';
+}
+function clickSquare(sq){
+ if(thinking||chess.isGameOver()||chess.turn()!=='w')return;
+ if(!audio&&soundOn)initAudio();
+ let piece=chess.get(sq);
+ if(selected){
+  let legal=chess.moves({square:selected,verbose:true}).find(m=>m.to===sq);
+  if(legal){
+   delete dinos[sq];delete zombies[sq];
+   let result=chess.move({from:selected,to:sq,promotion:'q'});
+   selected=null;moves=[];
+   if(result.captured){say('KAMU MEMAKAN BIDAK '+result.captured.toUpperCase());sound.capture()}
+   else say('LANGKAH: '+result.san);
+   render();
+   if(chess.isGameOver()){finish();return}
+   botTurn();return;
+  }
+ }
+ if(piece&&piece.color==='w'){selected=sq;moves=chess.moves({square:sq,verbose:true})}
+ else{selected=null;moves=[]}
+ render();
+}
+
+function evaluate(){
+ if(chess.isCheckmate())return chess.turn()==='w'?-999999:999999;
+ if(chess.isDraw())return 0;
+ let score=0;
+ chess.board().forEach((row,r)=>row.forEach((p,c)=>{
+  if(!p)return;
+  let center=3.5-(Math.abs(3.5-r)+Math.abs(3.5-c))/2;
+  let bonus=p.type==='p'?center*6:p.type==='n'?center*8:0;
+  score+=(p.color==='b'?1:-1)*(value[p.type]+bonus);
+ }));
+ return score;
+}
+let nodes=0;
+function search(depth,alpha,beta){
+ nodes++;
+ if(depth===0||chess.isGameOver()||nodes>6500)return evaluate();
+ let list=chess.moves({verbose:true});
+ list.sort((a,b)=>(b.captured?value[b.captured]:0)-(a.captured?value[a.captured]:0));
+ if(chess.turn()==='b'){
+  let best=-Infinity;
+  for(let m of list){
+   chess.move(m);let v=search(depth-1,alpha,beta);chess.undo();
+   best=Math.max(best,v);alpha=Math.max(alpha,best);
+   if(beta<=alpha||nodes>6500)break;
+  }
+  return best;
+ }else{
+  let best=Infinity;
+  for(let m of list){
+   chess.move(m);let v=search(depth-1,alpha,beta);chess.undo();
+   best=Math.min(best,v);beta=Math.min(beta,best);
+   if(beta<=alpha||nodes>6500)break;
+  }
+  return best;
+ }
+}
+function bestMove(){
+ let list=chess.moves({verbose:true});if(!list.length)return null;
+ let best=-Infinity,choices=[];
+ let depth=Number($('difficulty').value);nodes=0;
+ list.sort((a,b)=>(b.captured?value[b.captured]:0)-(a.captured?value[a.captured]:0));
+ for(let m of list){
+  chess.move(m);let score=search(depth-1,-Infinity,Infinity);chess.undo();
+  if(score>best){best=score;choices=[m]}else if(score===best)choices.push(m);
+  if(nodes>6500)break;
+ }
+ return choices[Math.floor(Math.random()*choices.length)]||list[0];
+}
+function removeWhite(sq){
+ let p=chess.get(sq);
+ if(p&&p.color==='w'&&p.type!=='k'){
+  chess.remove(sq);delete dinos[sq];delete zombies[sq];return value[p.type];
+ }
+ return 0;
+}
+function coord(sq){return [sq.charCodeAt(0)-97,8-Number(sq[1])]}
+function blast(x,y,radius){
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++)
+  if(Math.max(Math.abs(c-x),Math.abs(r-y))<=radius)
+   removeWhite(String.fromCharCode(97+c)+(8-r));
+}
+function passTurnToWhite(){
+ let fields=chess.fen().split(' ');fields[1]='w';chess.load(fields.join(' '));
+}
+
+function botPower(token){
+ if(chess.isCheck())return false;
+ let options=[],whitePawns=[];
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  let sq=String.fromCharCode(97+c)+(8-r),p=chess.get(sq);
+  if(p&&p.color==='w'&&p.type==='p')whitePawns.push(sq);
+ }
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  let sq=String.fromCharCode(97+c)+(8-r),p=chess.get(sq);
+  if(!p)continue;
+  if(p.color==='w'&&p.type!=='k'){
+   options.push({power:'dragon',sq},{power:'lightning',sq});
+   for(let power of ['bomb','blackhole','meteor']){
+    let radius=power==='blackhole'?2:1,score=0,[x,y]=coord(sq);
+    for(let rr=0;rr<8;rr++)for(let cc=0;cc<8;cc++){
+     if(Math.max(Math.abs(cc-x),Math.abs(rr-y))<=radius){
+      let t=chess.get(String.fromCharCode(97+cc)+(8-rr));
+      if(t&&t.color==='w'&&t.type!=='k')score+=value[t.type];
+     }
+    }
+    if(score>=250)options.push({power,sq});
+   }
+  }
+  if(p.color==='b'&&p.type==='p'&&whitePawns.length)options.push({power:'dino',sq});
+  if(p.color==='b'&&p.type!=='k'&&!zombies[sq]&&whitePawns.length)options.push({power:'zombie',sq});
+  if(p.color==='b'&&p.type==='n'){
+   let legal=chess.moves({square:sq,verbose:true});
+   if(legal.some(m=>!chess.get(m.to)))options.push({power:'teleport',sq});
+  }
+ }
+
+ // Bot tidak spam: minimal dua giliran bot tanpa kekuatan.
+ if(botTurnsSincePower<2||!options.length||Math.random()>.30){
+  botTurnsSincePower++;
+  return false;
+ }
+
+ let available=[...new Set(options.map(o=>o.power))];
+ let different=available.filter(p=>p!==lastPower);
+ if(different.length)available=different;
+ let power=available[Math.floor(Math.random()*available.length)];
+ let choices=options.filter(o=>o.power===power);
+ let sq=choices[Math.floor(Math.random()*choices.length)].sq;
+ lastPower=power;botTurnsSincePower=0;
+
+ if(['bomb','meteor','blackhole'].includes(power)){
+  let [x,y]=coord(sq);
+  animate(power,
+   power==='bomb'?'NUCLEAR DETONATION':power==='meteor'?'METEOR IMPACT':'BLACK HOLE',
+   'APOCALYPSE POWER: '+power.toUpperCase(),token);
+  blast(x,y,power==='blackhole'?2:1);
+  passTurnToWhite();
+ }
+ if(power==='dragon'||power==='lightning'){
+  animate(power,power==='dragon'?'DRAGON STRIKE':'LIGHTNING STRIKE','TARGET DESTROYED',token);
+  removeWhite(sq);passTurnToWhite();
+ }
+ if(power==='dino'){
+  let prey=whitePawns[Math.floor(Math.random()*whitePawns.length)];
+  animate('dino','T-REX AWAKENING','THE PREDATOR IS HUNTING',token);
+  chess.remove(sq);chess.put({type:'n',color:'b'},sq);dinos[sq]=true;
+  if(prey){removeWhite(prey);say('T-REX MEMAKAN PION '+prey.toUpperCase()+'!')}
+  passTurnToWhite();
+ }
+ if(power==='zombie'){
+  let prey=whitePawns[Math.floor(Math.random()*whitePawns.length)];
+  animate('zombie','UNDEAD AWAKENING','THE ZOMBIE IS HUNTING',token);
+  zombies[sq]=true;
+  if(prey){
+   chess.remove(prey);chess.put({type:'p',color:'b'},prey);zombies[prey]=true;
+   say('ZOMBIE MENGGIGIT PION '+prey.toUpperCase()+'! PION MENJADI SEKUTU BOT!');
+  }
+  passTurnToWhite();
+ }
+ if(power==='teleport'){
+  let list=chess.moves({square:sq,verbose:true}).filter(m=>!chess.get(m.to));
+  if(list.length){
+   let m=list[Math.floor(Math.random()*list.length)];
+   animate('teleport','DIMENSION SHIFT','TELEPORT ACTIVATED',token);
+   let old=sq;chess.move(m);
+   if(dinos[old]){delete dinos[old];dinos[m.to]=true}
+   if(zombies[old]){delete zombies[old];zombies[m.to]=true}
+  }
+ }
+ say('BOT MENGGUNAKAN KEKUATAN: '+power.toUpperCase());
+ return true;
+}
+
+async function botTurn(){
+ if(chess.isGameOver()||chess.turn()!=='b'||thinking)return;
+ let token=generation;thinking=true;render();
+ await sleep(350);if(token!==generation)return;
+ let activated=botPower(token);
+ if(token!==generation)return;
+ if(activated){
+  render();
+  await sleep(10000);
+  if(token!==generation)return;
+  $('overlay').className='';board.classList.remove('shake');
+  thinking=false;render();
+  if(chess.isGameOver())finish();
+  return;
+ }
+ let m=bestMove();
+ if(token!==generation)return;
+ if(m){
+  let from=m.from,to=m.to,d=!!dinos[from],z=!!zombies[from];
+  delete dinos[to];delete zombies[to];
+  let result=chess.move({from,to,promotion:'q'});
+  delete dinos[from];delete zombies[from];
+  if(d)dinos[to]=true;if(z)zombies[to]=true;
+  if(result.captured){say('BOT MEMAKAN BIDAK '+result.captured.toUpperCase());sound.capture()}
+  else say('BOT BERGERAK: '+result.san);
+ }
+ thinking=false;render();
+ if(chess.isGameOver())finish();
+}
+function finish(){
+ thinking=false;render();
+ say(chess.isCheckmate()?(chess.turn()==='w'?'BOT APOCALYPSE MENANG':'KAMU MENGALAHKAN APOCALYPSE'):'PERTANDINGAN BERAKHIR SERI');
+}
+function restart(){
+ generation++;clearInterval(animTimer);chess.reset();
+ selected=null;moves=[];thinking=false;lastPower=null;
+ botTurnsSincePower=0;dinos={};zombies={};
+ $('overlay').className='';$('flash').classList.remove('active');
+ board.classList.remove('shake');
+ say('DIMENSI BARU DIMULAI. HADAPI BOT!');render();
+}
+function toggleSound(){
+ soundOn=!soundOn;$('soundBtn').textContent=soundOn?'SOUND: ON':'SOUND: OFF';
+ if(soundOn){initAudio();tone(600,.15,'sine')}
+}
+render();
+</script>
+</body>
+</html>
